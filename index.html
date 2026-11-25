@@ -1,0 +1,584 @@
+<!doctype html>
+<!-- Deploy THIS file to a separate HTTPS host, not to the Apps Script HTML service.
+     Based on rameezscripts/fix-camera-apps-script-barcode-scanner (README: Free to use).
+     Camera start/configuration adapted; unsafe no-cors POST and innerHTML history removed.
+     html5-qrcode 2.3.8 by Minhaz / mebjas, Apache-2.0; see development/CAMERA.md. -->
+<html lang="ja">
+<head>
+  <meta name="robots" content="noindex">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
+  <title>チケットQRカメラ</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
+
+<style>
+
+/* Shared visual contract. Kept inline because each GAS/external page ships independently. */
+:root{--blue:#0b57d0;--blue-soft:#e8f0fe;--ink:#1d1d1f;--muted:#60646c;--canvas:#f2f2f7;--paper:#fff;--line:#d1d1d6;--danger:#b3261e;--success:#237a42;--radius:20px}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-padding-block:24px}body{margin:0;color:var(--ink);background:var(--canvas);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-wrap:anywhere;letter-spacing:-.015em}main{max-width:560px;margin:auto;padding:20px max(16px,env(safe-area-inset-left,0px)) calc(28px + env(safe-area-inset-bottom,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}h1{font-size:24px;margin:0;font-weight:650}h2{font-size:21px;font-weight:650}p{margin:12px 0}a{color:var(--blue)}
+button,input,textarea,select{font:inherit}button,summary,label,input,textarea,select{touch-action:manipulation}button,summary{-webkit-tap-highlight-color:transparent;cursor:pointer}button{min-height:52px;max-width:100%;padding:12px 22px;border:0;border-radius:999px;background:var(--blue);color:#fff;font-weight:600;white-space:normal;transition:transform .12s}button.secondary{background:var(--blue-soft);color:var(--blue)}button:disabled{opacity:.42;cursor:default}button:active:not(:disabled){transform:scale(.98)}button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+input:not([type=checkbox]),textarea,select{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font-size:16px;scroll-margin-block:24px}textarea{min-height:140px;resize:vertical}label{display:block;margin:16px 0 6px}input[type=checkbox]{width:24px;height:24px;flex:0 0 24px;accent-color:var(--blue)}.checkbox-row,.check-label{display:flex;align-items:flex-start;gap:12px;min-height:48px;padding-block:8px}.checkbox-row input,.check-label input{margin:1px 0 0}
+section,details{min-width:0}details{border:0;border-radius:var(--radius);background:var(--paper);padding:16px;margin:12px 0}summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;list-style:none;font-weight:600;gap:12px}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border-right:2px solid #8e8e93;border-bottom:2px solid #8e8e93;transform:rotate(-45deg);flex:0 0 8px;margin-right:4px}details[open]>summary::after{transform:rotate(45deg)}details[open]>summary{margin-bottom:12px}.note,.muted{font-size:14px;color:var(--muted)}.actions{display:flex;flex-wrap:wrap;gap:10px}.actions>button{flex:1 1 120px}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--canvas);border-radius:12px;font:14px/1.6 inherit}pre:empty{display:none}[role=status],[role=alert]{white-space:pre-wrap;overflow-wrap:anywhere}[role=status]:empty,[role=alert]:empty{display:none}.sr-only{position:absolute!important;clip:rect(0,0,0,0)!important;width:1px!important;height:1px!important;overflow:hidden!important;white-space:nowrap!important}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}
+
+/* Gate has one dominant action. All icon controls have explicit accessible names. */
+.toolbar{height:48px;display:flex;align-items:center;justify-content:flex-end;margin-bottom:24px}.toolbar h1,#scanner-title,#reception-intro{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}#management-toggle{width:48px;height:48px;padding:0;border-radius:50%;background:#e5e5ea;color:#48484a}#reception{padding:0;background:transparent}#open{width:100%;min-height:280px;border-radius:28px;background:var(--paper);color:var(--blue);display:flex;align-items:center;justify-content:center}#open span{display:none}.phone-pair{display:block;width:240px;max-width:100%;height:auto;margin:auto;color:var(--blue)}#open .phone-pair{width:260px}#scan-guide{margin:0 auto 16px}#scan-guide .phone-pair{width:156px}
+#result,#gate{text-align:center;margin:24px 0 0;padding:0;background:transparent}#gate:focus{outline:none}.signal{width:136px;height:136px;margin:8px auto 18px;color:var(--blue)}.signal svg{width:100%;height:100%}.signal g{display:none}[data-state=ready] .signal-person,[data-state=done] .signal-check,[data-state=blocked] .signal-stop,[data-state=pending] .signal-wait,[data-state=uncertain] .signal-wait{display:inline}[data-state=done] .signal{color:var(--success)}[data-state=blocked] .signal{color:var(--danger)}[data-state=uncertain] .signal{color:#855000}#ticket-name,#gate-name{font-size:clamp(32px,10vw,48px);font-weight:650;line-height:1.25;letter-spacing:-.035em;margin:18px 0 38px}#ticket-state,#gate-state{font-size:15px;color:var(--muted)}[data-state=ready] #ticket-state,[data-state=done] #ticket-state,[data-state=ready] #gate-state,[data-state=done] #gate-state,#status[data-quiet=true]{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}#ticket-summary:empty,#gate-note:empty{display:none}
+#admit,#gate-admit,#next,#gate-next,#gate-retry,#return-to-reception{width:100%;min-height:72px;margin-top:12px;border-radius:999px}#next.secondary,#gate-next.secondary{background:var(--blue-soft);color:var(--blue)}#manual,#capture-fallback{background:transparent;padding:0}#manual>summary,#capture-fallback>summary{width:56px;height:56px;min-height:56px;margin:20px auto;border-radius:50%;background:#e5e5ea;color:#48484a}#manual>summary::after,#capture-fallback>summary::after{display:none}#manual[open],#capture-fallback[open]{padding:16px;background:var(--paper);border-radius:20px}#search,#manual-lookup{width:100%;margin-top:12px}#status{font-size:14px;color:var(--muted)}#camera-warning{color:var(--danger);font-weight:600}#reader{width:100%;overflow:hidden;border-radius:24px}#reader video,#reader canvas,#reader img{max-width:100%}#capture-controls{display:flex;justify-content:flex-end;gap:12px;margin:12px 0}#start{flex:1}#start:disabled{display:none}#stop{width:48px;padding:0;background:#e5e5ea;color:#48484a}#legacy-transfer{padding:16px;background:var(--paper);border-radius:20px;margin-top:20px}#owner>h2{margin:0 0 20px}#owner>details{margin:12px 0}#register,#mail-prepare,#mail-send,#mail-review,#setup-save{width:100%;margin-top:16px}#setup{padding:20px;background:var(--paper);border-radius:20px;margin-top:20px}#sync,#settings{width:100%;margin:8px 0}#mail-body{min-height:200px}
+@keyframes scan-ray{50%{opacity:.25}}@keyframes saving-turn{to{transform:rotate(360deg)}}.scan-ray{animation:scan-ray 1.8s ease-in-out infinite}[data-state=pending] .signal-wait circle{transform-origin:48px 48px;animation:saving-turn 1.6s linear infinite}@media(prefers-reduced-motion:reduce){.scan-ray,[data-state=pending] .signal-wait circle{animation:none}}
+#admit,#gate-admit{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#admit::before,#gate-admit::before{content:"";display:block;width:104px;height:48px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20104%2048%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2210%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M7%2043V31a10%2010%200%200%201%2020%200v12M40%2025h27m-9-9%209%209-9%209M79%206h16v37H79V6m-1%2037H71%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20104%2048%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2210%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M7%2043V31a10%2010%200%200%201%2020%200v12M40%2025h27m-9-9%209%209-9%209M79%206h16v37H79V6m-1%2037H71%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#next,#gate-next{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#next::before,#gate-next::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2016h22m-8-8%208%208-8%208%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2016h22m-8-8%208%208-8%208%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#gate-retry,#gate-skip{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#gate-retry::before,#gate-skip::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#start{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#start::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%2226%22%20height%3D%2220%22%20rx%3D%224%22%2F%3E%3Cpath%20d%3D%22m10%208%202-4h8l2%204%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2218%22%20r%3D%226%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%2226%22%20height%3D%2220%22%20rx%3D%224%22%2F%3E%3Cpath%20d%3D%22m10%208%202-4h8l2%204%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2218%22%20r%3D%226%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#stop{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#stop::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2218%22%20rx%3D%222%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2218%22%20rx%3D%222%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#management-toggle,#capture-fallback>summary{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#management-toggle::before,#capture-fallback>summary::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#reception-info>summary{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#reception-info>summary::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M16%2014v9m0-15v1%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M16%2014v9m0-15v1%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#manual>summary{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
+#manual>summary::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2213%22%20cy%3D%2213%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22m19%2019%209%209%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2213%22%20cy%3D%2213%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22m19%2019%209%209%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+#admit[data-action=retry]::before{width:40px;height:40px;mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E")}
+#management-toggle::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203-1%204-4%202-4-1-2%205%203%203-1%205%204%203%204-1%204%203%204-3%205%201%203-4-1-4%203-4-3-4-4%201-3-3Z%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%225%22%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203-1%204-4%202-4-1-2%205%203%203-1%205%204%203%204-1%204%203%204-3%205%201%203-4-1-4%203-4-3-4-4%201-3-3Z%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%225%22%2F%3E%3C%2Fsvg%3E")}
+#management-toggle[aria-expanded=true]::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m20%206-10%2010%2010%2010%22%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m20%206-10%2010%2010%2010%22%2F%3E%3C%2Fsvg%3E")}
+
+#camera-settings{margin:16px 0}#camera-settings select{width:100%}
+#scan-confirmation{width:min(420px,calc(100% - 32px));padding:24px;border:0;border-radius:24px;background:var(--paper);color:var(--ink);box-shadow:0 12px 40px #0003}
+#scan-confirmation::backdrop{background:#0007}
+#scanned-ticket-id{font-size:clamp(24px,7vw,36px);font-weight:650;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="scanner-title">QRを読み取る</h1>
+  <div id="camera-settings">
+    <label for="camera-device">使うカメラ</label>
+    <select id="camera-device"><option value="">自動選択（背面優先）</option></select>
+  </div>
+  <div id="capture-controls" class="actions">
+    <button id="start" type="button" aria-label="カメラを開始">カメラを開始</button>
+    <button id="stop" type="button" disabled aria-label="カメラを停止">停止</button>
+  </div>
+  <div id="scan-guide" hidden role="img" aria-label="来場者のスマホに表示されたQRへ、受付のカメラを向ける"><svg class="phone-pair" viewBox="0 0 260 140" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="8" width="76" height="124" rx="12"/><path d="M38 20h24M40 120h20"/><g stroke-width="3"><path d="M29 42h15v15H29zm27 0h15v15H56zM29 69h15v15H29zm27 0h7v7h8v8H56z"/></g><path class="scan-ray" d="M102 49h44m-10-10 10 10-10 10M102 87h44"/><rect x="172" y="8" width="76" height="124" rx="12"/><path d="M198 20h24M200 120h20"/><path d="M188 53V40h13m18 0h13v13m-44 25v13h13m18 0h13V78"/><path d="M201 57h18v18h-18z"/></svg></div>
+  <div id="reader"></div>
+  <section id="gate" tabindex="-1" hidden aria-label="来場者の確認">
+    <div class="signal" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><g class="signal-person"><circle cx="48" cy="29" r="13"/><path d="M24 75v-8a24 24 0 0 1 48 0v8"/></g><g class="signal-check"><circle cx="48" cy="48" r="37"/><path d="m29 48 13 13 25-28"/></g><g class="signal-stop"><path d="m33 11 30 0 22 22v30L63 85H33L11 63V33Z"/><path d="M48 29v24m0 14v1"/></g><g class="signal-wait"><circle cx="48" cy="48" r="36" stroke-dasharray="140 86"/><path d="M48 26v24l14 9"/></g></svg></div>
+    <p id="gate-state" role="status" aria-live="polite"></p>
+    <h2 id="gate-name"></h2><p id="gate-note"></p>
+    <button id="gate-admit" type="button" hidden aria-label="名前を確認して入場を受け付ける">確認して入場</button>
+    <button id="gate-retry" type="button" hidden aria-label="同じ受付の結果をもう一度確認する">受付できたか確認する</button>
+    <button id="gate-next" aria-label="次の人のQRを読み取る" type="button" hidden>次へ</button>
+  </section>
+  <dialog id="scan-confirmation" aria-labelledby="scan-confirmation-title" aria-describedby="scanned-ticket-id">
+    <h2 id="scan-confirmation-title">読み取ったチケット番号</h2>
+    <p id="scanned-ticket-id"></p>
+    <form method="dialog" class="actions">
+      <button type="submit" value="cancel" class="secondary" autofocus>取り消す</button>
+      <button type="submit" value="confirm">確認して進む</button>
+    </form>
+  </dialog>
+  <p id="camera-warning" role="alert"></p>
+  <p id="status" role="status" aria-live="polite">「カメラを開始」を押すと、カメラの利用許可を確認します。</p>
+  <button id="return-to-reception" type="button" hidden>受付画面へ戻る</button>
+  <details id="capture-fallback"><summary aria-label="読み直し・番号入力">読み直す・番号入力</summary>
+  <div id="gate-options" hidden><button id="gate-skip" type="button" aria-label="別のチケットを読み直す">別のチケットを読む</button></div><section>
+    <div id="manual-gate" hidden><label for="manual-ticket">チケット番号を入力</label><input id="manual-ticket" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="search"><button id="manual-lookup" type="button">この番号で探す</button></div>
+  </section>
+  <section id="legacy-transfer">
+    <label for="ticket-id">読み取ったチケット番号</label>
+    <input id="ticket-id" readonly autocomplete="off">
+    <button id="retry" type="button" disabled>受付画面へもう一度送る</button>
+    <p class="note">読取完了は入場許可ではありません。受付画面へ戻り、「対照表」シートで確認してください。戻れない場合はIDを選択してコピー・手入力できます。</p>
+  </section>
+  </details>
+</main>
+<script>
+var cameraReader = null;
+var cancelCameraFrameScan = null;
+var cameraRunning = false;
+var cameraPaused = false;
+var cameraStarting = false;
+var cameraStopping = false;
+var cameraStopRequested = false;
+var cameraCaptured = false;
+var cameraPendingTicketId = null;
+var cameraTransfer = null;
+var cameraAckTimer = null;
+var cameraReadGeneration = 0;
+var CAMERA_ACK_TIMEOUT_MS = 5000;
+var cameraReceptionCycle = null;
+var cameraReceptionTimer = null;
+const CAMERA_READY_MESSAGE = 'チケットのQRをかざしてください。';
+const INVALID_QR_MESSAGE = 'このイベントのチケット番号の形式ではありません。別のQRを読み取ってください。';
+var CAMERA_RECEPTION_REPLY_MS = 15000;
+
+function cameraReceptionMode() {
+  return new URLSearchParams(window.location.hash.slice(1)).get('mode') === 'reception' && !!cameraBridgeConnection();
+}
+
+function newCameraCycleId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+/** The configured Google window owns auth and saving; this tab owns capture and the explicit confirmation button. */
+function requestCameraReception(action) {
+  const cycle = cameraReceptionCycle, connection = cameraBridgeConnection();
+  if (!cycle || cycle.waiting) return;
+  if (action === 'admit' && !cycle.canAdmit) return;
+  if (!connection) {
+    cycle.action = action;
+    cameraReceptionUncertain('受付画面との接続が切れました。元の受付画面から開き直してください。');
+    return;
+  }
+  cycle.action = action; cycle.waiting = true; cycle.uncertain = false;
+  document.getElementById('gate').hidden = false;
+  document.getElementById('gate').dataset.state = 'pending';
+  document.getElementById('capture-fallback').open = false;
+  document.getElementById('gate-state').textContent = action === 'lookup' ? 'チケットを確認中' : '入場を記録中';
+  document.getElementById('gate-name').textContent = cycle.name || '';
+  document.getElementById('gate-note').textContent = '';
+  document.getElementById('gate-admit').hidden = true;
+  document.getElementById('gate-next').hidden = true;
+  document.getElementById('gate-retry').hidden = true;
+  document.getElementById('gate-options').hidden = true;
+  updateCameraButtons();
+  clearTimeout(cameraReceptionTimer);
+  try {
+    connection.opener.postMessage({type:'ticket-reception-request',channel:connection.channel,cycleId:cycle.cycleId,ticketId:cycle.ticketId,action},connection.origin);
+    cameraReceptionTimer = setTimeout(function(){
+      if (cameraReceptionCycle !== cycle || !cycle.waiting || cycle.action !== action) return;
+      cameraReceptionUncertain('結果が届きませんでした。「受付できたか確認する」を押してください。受付画面は閉じないでください。');
+    }, CAMERA_RECEPTION_REPLY_MS);
+  } catch (error) { cameraReceptionUncertain('受付画面との接続を確認できません。受付画面から開き直してください。'); }
+}
+
+function cameraReceptionUncertain(message) {
+  if (!cameraReceptionCycle) return;
+  cameraReceptionCycle.waiting = false; cameraReceptionCycle.uncertain = true;
+  document.getElementById('gate').dataset.state = 'uncertain';
+  document.getElementById('gate-state').textContent = '受付できたか確認してください';
+  document.getElementById('gate-note').textContent = message;
+  document.getElementById('gate-retry').hidden = false;
+  document.getElementById('gate-admit').hidden = true;
+  document.getElementById('gate-options').hidden = true;
+  document.getElementById('gate-next').hidden = cameraReceptionCycle.action === 'admit';
+  updateCameraButtons();
+}
+
+function receiveCameraReception(event) {
+  const connection = cameraBridgeConnection(), cycle = cameraReceptionCycle, data = event.data;
+  if (!connection || !cycle || event.origin !== connection.origin || event.source !== connection.opener || !data
+      || data.type !== 'ticket-reception-response' || data.channel !== connection.channel
+      || data.cycleId !== cycle.cycleId || data.ticketId !== cycle.ticketId || data.action !== cycle.action) return;
+  clearTimeout(cameraReceptionTimer);
+  if (data.ok !== true) { cameraReceptionUncertain('結果が届きませんでした。もう一度確認してください。'); return; }
+  const ticket = data.result;
+  if (!ticket || ticket.id !== cycle.ticketId || typeof ticket.name !== 'string'
+      || (data.action === 'admit' && !['admitted','already-admitted'].includes(ticket.status))) {
+    cameraReceptionUncertain('受付できたか分かりません。もう一度確認してください。'); return;
+  }
+  cycle.waiting = false; cycle.uncertain = false; cycle.name = ticket.name;
+  cycle.canAdmit = data.action === 'lookup' && ticket.canAdmit === true && !ticket.entryAt;
+  const admitted = data.action === 'admit' && ticket.status === 'admitted';
+  document.getElementById('gate').dataset.state = admitted ? 'done' : cycle.canAdmit ? 'ready' : 'blocked';
+  document.getElementById('gate-state').textContent = admitted ? '受付完了' : ticket.entryAt ? '入場済み' : cycle.canAdmit ? '入場可能' : '確認が必要';
+  document.getElementById('gate-name').textContent = ticket.name || '名前が登録されていません';
+  document.getElementById('gate-note').textContent = ticket.warning || (admitted || cycle.canAdmit || ticket.entryAt ? '' : ticket.issue || '運営担当者に確認してください。');
+  document.getElementById('gate-admit').hidden = !cycle.canAdmit;
+  document.getElementById('gate-retry').hidden = true;
+  document.getElementById('gate-next').hidden = cycle.canAdmit;
+  document.getElementById('gate-options').hidden = !cycle.canAdmit;
+  document.getElementById('gate-next').textContent = '次へ';
+  document.getElementById('status').textContent = '';
+  document.getElementById('gate').focus(); updateCameraButtons();
+}
+
+/** Transport validation only: preserve the existing ID, including its leading zeros and length. */
+function validTicketId(value) {
+  return typeof value === 'string' && value.length > 0 && !/[^A-Za-z0-9_-]/.test(value);
+}
+
+/** Same numeric parts as new ticket registration; preserve the original ID string. */
+function validScannedTicketId(value) {
+  return validTicketId(value) && /^\d{1,3}-\d+-\d+$/.test(value);
+}
+
+/** Pure fragment parser. Nested Google HTML-service hosts are allowed; other domains are not. */
+function cameraBridgeTarget(fragment) {
+  const params = new URLSearchParams(fragment.slice(1));
+  const channel = params.get('channel');
+  const origin = params.get('bridgeOrigin');
+  if (!/^[a-f0-9]{32}$/.test(channel || '')
+      || !/^https:\/\/(?:(?:[a-z0-9-]+\.)+googleusercontent\.com|script\.google\.com)$/.test(origin || '')) return null;
+  return { channel, origin };
+}
+
+function cameraBridgeConnection() {
+  const target = cameraBridgeTarget(window.location.hash);
+  const opener = window.opener;
+  return target && opener && !opener.closed ? { ...target, opener } : null;
+}
+
+/** Reuse the reader's generation only when resuming the same paused stream. */
+function beginTicketRead({ reuseCamera = false } = {}) {
+  cameraReceptionCycle = null; clearTimeout(cameraReceptionTimer);
+  document.getElementById('gate').hidden = true;
+  document.getElementById('return-to-reception').hidden = true;
+  if (!reuseCamera) cameraReadGeneration++;
+  cameraStopRequested = false;
+  cameraCaptured = false;
+  cameraTransfer = null;
+  clearTimeout(cameraAckTimer);
+  document.getElementById('retry').disabled = true;
+  document.getElementById('ticket-id').value = '';
+  document.getElementById('camera-warning').textContent = '';
+  return cameraReadGeneration;
+}
+
+function updateCameraButtons() {
+  const reading = cameraRunning && !cameraPaused;
+  const busy = reading || cameraStarting || cameraStopping;
+  const gateActive = !!cameraReceptionCycle;
+  const awaitingConfirmation = cameraPendingTicketId !== null;
+  document.getElementById('scan-guide').hidden = !reading || gateActive;
+  const status = document.getElementById('status');
+  status.dataset.quiet = String(reading && !gateActive && status.textContent === CAMERA_READY_MESSAGE);
+  document.getElementById('reader').hidden = gateActive || cameraPaused;
+  document.getElementById('camera-settings').hidden = gateActive;
+  document.getElementById('camera-device').disabled = cameraRunning || busy || awaitingConfirmation;
+  document.getElementById('capture-controls').hidden = gateActive && !cameraRunning && !cameraStarting && !cameraStopping;
+  document.getElementById('start').disabled = busy || gateActive || awaitingConfirmation;
+  document.getElementById('start').hidden = gateActive;
+  document.getElementById('manual-lookup').disabled = cameraRunning || busy || gateActive;
+  document.getElementById('manual-ticket').disabled = cameraRunning || busy || gateActive;
+  document.getElementById('gate-next').disabled = busy;
+  document.getElementById('gate-admit').disabled = !cameraReceptionCycle || cameraReceptionCycle.waiting;
+  document.getElementById('gate-retry').disabled = !cameraReceptionCycle || cameraReceptionCycle.waiting;
+  document.getElementById('gate-skip').disabled = !cameraReceptionCycle || cameraReceptionCycle.waiting;
+  document.getElementById('stop').disabled = (!cameraRunning && !cameraStarting) || cameraStopping;
+}
+
+async function refreshCameraChoices() {
+  let devices;
+  try { devices = await navigator.mediaDevices?.enumerateDevices?.(); }
+  catch (error) { return []; }
+  if (!devices) return [];
+  const cameras = devices.filter(device => device.kind === 'videoinput' && device.deviceId);
+  const select = document.getElementById('camera-device');
+  const selectedId = select.value;
+  const choices = [{ deviceId: '', label: '自動選択（背面優先）' }, ...cameras];
+  select.replaceChildren(...choices.map((device, index) => {
+    const option = document.createElement('option');
+    option.value = device.deviceId;
+    option.textContent = device.label || 'カメラ ' + index;
+    return option;
+  }));
+  if (cameras.some(device => device.deviceId === selectedId)) select.value = selectedId;
+  return cameras.map(device => device.deviceId);
+}
+
+function cameraVideoTracks() {
+  return document.getElementById('reader').querySelector('video')?.srcObject?.getTracks() || [];
+}
+
+function useCameraFrameNotifications(reader) {
+  const videoApi = window.HTMLVideoElement?.prototype;
+  // The pinned html5-qrcode 2.3.8 build schedules each scan through these two methods.
+  if (typeof videoApi?.requestVideoFrameCallback !== 'function' || typeof videoApi.cancelVideoFrameCallback !== 'function'
+      || typeof reader.foreverScan !== 'function' || typeof reader.getTimeoutFps !== 'function') return null;
+
+  const scan = reader.foreverScan.bind(reader);
+  const timerDelay = reader.getTimeoutFps.bind(reader);
+  let video;
+  let frameRequest = null;
+  let cancelled = false;
+  reader.getTimeoutFps = fps => video ? 0 : timerDelay(fps);
+  reader.foreverScan = (...args) => {
+    if (cancelled || frameRequest !== null) return;
+    video = document.getElementById('reader').querySelector('video');
+    if (!video) return scan(...args);
+
+    // Let the decoder finish before waiting for the next frame. Never queue old frames.
+    frameRequest = video.requestVideoFrameCallback(() => {
+      frameRequest = null;
+      if (!cancelled) scan(...args);
+    });
+  };
+  return () => {
+    cancelled = true;
+    if (frameRequest !== null) video.cancelVideoFrameCallback(frameRequest);
+    frameRequest = null;
+  };
+}
+
+async function startCameraReader(camera, readGeneration) {
+  const reader = new Html5Qrcode('reader', { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] });
+  cameraReader = reader;
+  cancelCameraFrameScan = useCameraFrameNotifications(reader);
+  try {
+    await reader.start(camera, { fps: 30 }, value => {
+      if (cameraReader === reader) receiveDecodedTicket(value, readGeneration);
+    });
+  } catch (error) {
+    cancelCameraFrameScan?.();
+    cancelCameraFrameScan = null;
+    cameraReader = null;
+    for (const track of cameraVideoTracks()) track.stop();
+    throw error;
+  }
+}
+
+function cameraPermissionDenied(error) {
+  // html5-qrcode wraps the browser's media error in a string.
+  return /NotAllowedError|PermissionDeniedError/.test(String(error));
+}
+
+async function openSelectedCamera(deviceId, readGeneration) {
+  try {
+    await startCameraReader(deviceId || { facingMode: 'environment' }, readGeneration);
+  } catch (error) {
+    if (deviceId || cameraPermissionDenied(error) || cameraStopRequested) throw error;
+    for (const fallbackId of await refreshCameraChoices()) {
+      if (cameraStopRequested) break;
+      try {
+        await startCameraReader(fallbackId, readGeneration);
+        return;
+      } catch (fallbackError) {
+        error = fallbackError;
+        if (cameraPermissionDenied(error)) break;
+      }
+    }
+    throw error;
+  }
+}
+
+async function resumeCameraRead() {
+  const tracks = cameraVideoTracks();
+  if (tracks.length && tracks.every(track => track.readyState === 'ended')) {
+    await stopCamera();
+    return false;
+  }
+
+  beginTicketRead({ reuseCamera: true });
+  cameraPaused = false;
+  document.getElementById('status').textContent = CAMERA_READY_MESSAGE;
+  updateCameraButtons();
+  try {
+    for (const track of tracks) track.enabled = true;
+    cameraReader.resume();
+    return true;
+  } catch (error) {
+    await stopCamera();
+    return false;
+  }
+}
+
+async function startCamera() {
+  if (cameraStarting || cameraStopping || cameraPendingTicketId !== null || (cameraRunning && !cameraPaused)) return;
+  if (cameraPaused && (await resumeCameraRead() || cameraRunning)) return;
+
+  const status = document.getElementById('status');
+  const deviceId = document.getElementById('camera-device').value;
+  cameraStarting = true;
+  const readGeneration = beginTicketRead();
+  updateCameraButtons();
+  try {
+    if (!window.isSecureContext || window.self !== window.top) throw new Error('HTTPSの独立したタブで開いてください。');
+    if (typeof Html5Qrcode === 'undefined') throw new Error('読取ライブラリを取得できません。通信を確認してください。');
+    if (!navigator.mediaDevices) throw new Error('このブラウザではカメラを利用できません。番号入力を使ってください。');
+    status.textContent = 'カメラを許可してください';
+    await openSelectedCamera(deviceId, readGeneration);
+    cameraRunning = true;
+    cameraStarting = false;
+    if (cameraStopRequested) await stopCamera();
+    else if (cameraCaptured) await suspendCameraAfterRead();
+    else if (status.textContent !== INVALID_QR_MESSAGE) status.textContent = CAMERA_READY_MESSAGE;
+  } catch (error) {
+    if (cameraStopRequested) status.textContent = 'カメラを停止しました。';
+    else if (cameraPermissionDenied(error)) status.textContent = 'カメラの利用が許可されていません。ブラウザでカメラを許可してください。';
+    else status.textContent = 'カメラを開始できません。「使うカメラ」で別のカメラを選ぶか、接続や他のアプリでの使用状況を確認してください。';
+  } finally {
+    cameraStarting = false;
+    updateCameraButtons();
+    void refreshCameraChoices();
+  }
+}
+
+async function stopCamera() {
+  cameraStopRequested = true;
+  cameraPaused = false;
+  cancelCameraFrameScan?.();
+  cancelCameraFrameScan = null;
+  if (!cameraCaptured) cameraReadGeneration++;
+  if (!cameraRunning || cameraStopping) return;
+  cameraStopping = true;
+  updateCameraButtons();
+  const tracks = cameraVideoTracks();
+  try {
+    await cameraReader.stop();
+    cameraRunning = false;
+  } catch (error) {
+    // The library can fail while cleaning up its UI. Verify the stream directly.
+    for (const track of tracks) track.stop();
+    if (tracks.length && tracks.every(track => track.readyState === 'ended')) {
+      document.getElementById('reader').replaceChildren();
+      cameraRunning = false;
+    }
+  } finally {
+    document.getElementById('camera-warning').textContent = cameraRunning
+      ? 'カメラの停止を確認できません。もう一度「停止」を押すか、この画面を閉じてください。' : '';
+    if (!cameraRunning && !cameraCaptured) document.getElementById('status').textContent = 'カメラを停止しました。';
+    cameraStopping = false;
+    updateCameraButtons();
+  }
+}
+
+async function suspendCameraAfterRead() {
+  if (!cameraReceptionMode()) return stopCamera();
+  // A result may arrive before the library's start promise resolves.
+  if (!cameraRunning || cameraStopRequested) return;
+  try {
+    cameraReader.pause();
+    for (const track of cameraVideoTracks()) track.enabled = false;
+    cameraPaused = true;
+    updateCameraButtons();
+  } catch (error) {
+    await stopCamera();
+  }
+}
+
+/** A result belongs to one read generation; manual cancellation rejects even a valid late ID. */
+function receiveDecodedTicket(value, readGeneration = cameraReadGeneration) {
+  if (cameraCaptured || cameraStopRequested || readGeneration !== cameraReadGeneration) return;
+  if (!validScannedTicketId(value)) {
+    const status = document.getElementById('status');
+    if (status.textContent !== INVALID_QR_MESSAGE) status.textContent = INVALID_QR_MESSAGE;
+    status.dataset.quiet = 'false';
+    return;
+  }
+  cameraCaptured = true;
+  cameraPendingTicketId = value;
+  const dialog = document.getElementById('scan-confirmation');
+  document.getElementById('scanned-ticket-id').textContent = value;
+  dialog.returnValue = '';
+  dialog.showModal();
+  void suspendCameraAfterRead();
+}
+
+function finishScannedTicketConfirmation() {
+  const ticketId = cameraPendingTicketId;
+  cameraPendingTicketId = null;
+  if (ticketId === null) return;
+  updateCameraButtons();
+  if (document.getElementById('scan-confirmation').returnValue === 'confirm') {
+    acceptCameraTicket(ticketId);
+  } else {
+    document.getElementById('status').textContent = '読み取った番号を取り消しました。';
+    document.getElementById(cameraRunning && !cameraPaused && !cameraStopping ? 'stop' : 'start').focus();
+  }
+}
+
+function acceptCameraTicket(ticketId) {
+  document.getElementById('ticket-id').value = ticketId;
+  notifyCameraBridge();
+}
+
+function notifyCameraBridge() {
+  const ticketId = document.getElementById('ticket-id').value;
+  if (!validTicketId(ticketId)) return;
+  if (cameraReceptionMode()) {
+    if (!cameraReceptionCycle) cameraReceptionCycle = {cycleId:newCameraCycleId(),ticketId,waiting:false,uncertain:false,canAdmit:false};
+    document.getElementById('status').textContent = '';
+    requestCameraReception('lookup'); return;
+  }
+  const connection = cameraBridgeConnection();
+  clearTimeout(cameraAckTimer);
+  if (!connection) {
+    cameraTransfer = null;
+    document.getElementById('capture-fallback').open = true;
+    document.getElementById('retry').disabled = true;
+    document.getElementById('status').textContent = '読み取りました。受付画面につながっていません。チケット番号を「対照表」シートへ手入力してください。';
+    return;
+  }
+  const transfer = { ...connection, ticketId, acknowledged: false };
+  cameraTransfer = transfer;
+  document.getElementById('retry').disabled = false;
+  document.getElementById('status').textContent = '読み取りました。受付画面に届くのを待っています。';
+  try {
+    connection.opener.postMessage({ type: 'ticket-camera-result', channel: connection.channel, ticketId }, connection.origin);
+    cameraAckTimer = setTimeout(function () {
+      if (cameraTransfer !== transfer || transfer.acknowledged) return;
+      document.getElementById('status').textContent = '受付画面に届いたか分かりません。受付画面へ戻って確認するか、もう一度送るか、番号を入力してください。';
+    }, CAMERA_ACK_TIMEOUT_MS);
+  } catch (error) {
+    document.getElementById('status').textContent = '受付画面へ送れません。チケット番号を「対照表」シートへ手入力してください。';
+  }
+}
+
+function receiveCameraAck(event) {
+  const transfer = cameraTransfer;
+  if (!transfer || event.origin !== transfer.origin || event.source !== transfer.opener) return;
+  const data = event.data;
+  if (!data || data.type !== 'ticket-camera-ack' || data.channel !== transfer.channel || data.ticketId !== transfer.ticketId) return;
+  transfer.acknowledged = true;
+  document.getElementById('return-to-reception').hidden = false;
+  clearTimeout(cameraAckTimer);
+  document.getElementById('retry').disabled = true;
+  document.getElementById('status').textContent = '受付画面に届きました。受付画面に戻って名前を確認してください。まだ入場の受付は終わっていません。';
+}
+
+document.getElementById('start').addEventListener('click', startCamera);
+document.getElementById('stop').addEventListener('click', stopCamera);
+document.getElementById('scan-confirmation').addEventListener('close', finishScannedTicketConfirmation);
+document.getElementById('return-to-reception').addEventListener('click', function () {
+  if (!cameraTransfer || !cameraTransfer.acknowledged) return;
+  try { cameraTransfer.opener.focus(); window.close(); }
+  catch (error) { /* スマホでタブを閉じられなくても、受信済み結果は保持する。 */ }
+  document.getElementById('status').textContent = 'このタブを閉じて受付画面へ戻ってください。';
+});
+document.getElementById('retry').addEventListener('click', notifyCameraBridge);
+document.getElementById('gate-admit').addEventListener('click', function(){ if(cameraReceptionCycle && cameraReceptionCycle.canAdmit) requestCameraReception('admit'); });
+document.getElementById('gate-retry').addEventListener('click', function(){ if(cameraReceptionCycle) requestCameraReception(cameraReceptionCycle.action); });
+function readNextCameraTicket(){
+  if (!cameraReceptionCycle || cameraReceptionCycle.waiting || (cameraReceptionCycle.uncertain && cameraReceptionCycle.action === 'admit')) return;
+  void startCamera();
+}
+document.getElementById('gate-next').addEventListener('click', readNextCameraTicket);
+document.getElementById('gate-skip').addEventListener('click', readNextCameraTicket);
+function lookupManualCameraTicket(){
+  if(cameraReceptionCycle || cameraRunning || cameraStarting || cameraStopping || cameraPendingTicketId !== null) return;
+  const id=document.getElementById('manual-ticket').value;
+  if(!validTicketId(id)){document.getElementById('status').textContent='チケットIDを確認してください。';return;}
+  beginTicketRead();acceptCameraTicket(id);
+}
+document.getElementById('manual-lookup').addEventListener('click', lookupManualCameraTicket);
+document.getElementById('capture-fallback').addEventListener('toggle',function(){
+  if(cameraReceptionMode() && document.getElementById('capture-fallback').open && !cameraReceptionCycle
+      && (cameraRunning || cameraStarting)) void stopCamera();
+});
+document.getElementById('manual-ticket').addEventListener('keydown', function(event){if(event.key==='Enter'&&!event.isComposing){event.preventDefault();lookupManualCameraTicket();}});
+window.addEventListener('message', function(event){ if(event.data&&event.data.type==='ticket-reception-response') return receiveCameraReception(event); return receiveCameraAck(event); });
+window.addEventListener('pagehide', function () { clearTimeout(cameraAckTimer); clearTimeout(cameraReceptionTimer); void stopCamera(); });
+window.addEventListener('pageshow', function(event) {
+  if (!event.persisted || !cameraReceptionCycle || !cameraReceptionCycle.waiting) return;
+  clearTimeout(cameraReceptionTimer);
+  cameraReceptionUncertain('戻りました。受付結果を確認してください。');
+});
+document.addEventListener('visibilitychange', function () { if (document.hidden) void stopCamera(); });
+void refreshCameraChoices();
+if(cameraReceptionMode()){
+  document.getElementById('scanner-title').textContent='入場受付';
+  document.getElementById('legacy-transfer').hidden=true;
+  document.getElementById('manual-gate').hidden=false;
+  document.getElementById('status').textContent='準備中…';
+  void startCamera();
+}
+</script>
+</body>
+</html>
