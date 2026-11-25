@@ -4,101 +4,558 @@
      Camera start/configuration adapted; unsafe no-cors POST and innerHTML history removed.
      html5-qrcode 2.3.8 by Minhaz / mebjas, Apache-2.0; see development/CAMERA.md. -->
 <html lang="ja">
-<head>
-  <meta name="robots" content="noindex">
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
-  <title>チケットQRカメラ</title>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
+  <head>
+    <meta name="robots" content="noindex">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
+    <title>チケットQRカメラ</title>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
+    <style>
+      /* Keep these tokens in sync with Reception.html. This page is also served from GitHub Pages. */
 
-<style>
+      :root {
+        color-scheme: light;
+        --canvas: #eef3fa;
+        --paper: #fff;
+        --ink: #12243a;
+        --muted: #465971;
+        --line: #cbd6e4;
+        --control-line: #8392a6;
+        --blue: #164da6;
+        --blue-hover: #0f3b83;
+        --blue-soft: #e7effc;
+        --green: #14613d;
+        --green-soft: #e8f5ed;
+        --red: #a33129;
+        --red-soft: #fbeeea;
+        --amber: #784b08;
+        --amber-soft: #fdf2dc;
+        --radius: 14px;
+      }
 
-/* Shared visual contract. Kept inline because each GAS/external page ships independently. */
-:root{--blue:#0b57d0;--blue-soft:#e8f0fe;--ink:#1d1d1f;--muted:#60646c;--canvas:#f2f2f7;--paper:#fff;--line:#d1d1d6;--danger:#b3261e;--success:#237a42;--radius:20px}
-*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-padding-block:24px}body{margin:0;color:var(--ink);background:var(--canvas);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-wrap:anywhere;letter-spacing:-.015em}main{max-width:560px;margin:auto;padding:20px max(16px,env(safe-area-inset-left,0px)) calc(28px + env(safe-area-inset-bottom,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}h1{font-size:24px;margin:0;font-weight:650}h2{font-size:21px;font-weight:650}p{margin:12px 0}a{color:var(--blue)}
-button,input,textarea,select{font:inherit}button,summary,label,input,textarea,select{touch-action:manipulation}button,summary{-webkit-tap-highlight-color:transparent;cursor:pointer}button{min-height:52px;max-width:100%;padding:12px 22px;border:0;border-radius:999px;background:var(--blue);color:#fff;font-weight:600;white-space:normal;transition:transform .12s}button.secondary{background:var(--blue-soft);color:var(--blue)}button:disabled{opacity:.42;cursor:default}button:active:not(:disabled){transform:scale(.98)}button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
-input:not([type=checkbox]),textarea,select{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font-size:16px;scroll-margin-block:24px}textarea{min-height:140px;resize:vertical}label{display:block;margin:16px 0 6px}input[type=checkbox]{width:24px;height:24px;flex:0 0 24px;accent-color:var(--blue)}.checkbox-row,.check-label{display:flex;align-items:flex-start;gap:12px;min-height:48px;padding-block:8px}.checkbox-row input,.check-label input{margin:1px 0 0}
-section,details{min-width:0}details{border:0;border-radius:var(--radius);background:var(--paper);padding:16px;margin:12px 0}summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;list-style:none;font-weight:600;gap:12px}summary::-webkit-details-marker{display:none}summary::after{content:"";width:8px;height:8px;border-right:2px solid #8e8e93;border-bottom:2px solid #8e8e93;transform:rotate(-45deg);flex:0 0 8px;margin-right:4px}details[open]>summary::after{transform:rotate(45deg)}details[open]>summary{margin-bottom:12px}.note,.muted{font-size:14px;color:var(--muted)}.actions{display:flex;flex-wrap:wrap;gap:10px}.actions>button{flex:1 1 120px}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--canvas);border-radius:12px;font:14px/1.6 inherit}pre:empty{display:none}[role=status],[role=alert]{white-space:pre-wrap;overflow-wrap:anywhere}[role=status]:empty,[role=alert]:empty{display:none}.sr-only{position:absolute!important;clip:rect(0,0,0,0)!important;width:1px!important;height:1px!important;overflow:hidden!important;white-space:nowrap!important}
-@media(prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}
+      * {
+        box-sizing: border-box;
+      }
 
-/* Gate has one dominant action. All icon controls have explicit accessible names. */
-.toolbar{height:48px;display:flex;align-items:center;justify-content:flex-end;margin-bottom:24px}.toolbar h1,#scanner-title,#reception-intro{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}#management-toggle{width:48px;height:48px;padding:0;border-radius:50%;background:#e5e5ea;color:#48484a}#reception{padding:0;background:transparent}#open{width:100%;min-height:280px;border-radius:28px;background:var(--paper);color:var(--blue);display:flex;align-items:center;justify-content:center}#open span{display:none}.phone-pair{display:block;width:240px;max-width:100%;height:auto;margin:auto;color:var(--blue)}#open .phone-pair{width:260px}#scan-guide{margin:0 auto 16px}#scan-guide .phone-pair{width:156px}
-#result,#gate{text-align:center;margin:24px 0 0;padding:0;background:transparent}#gate:focus{outline:none}.signal{width:136px;height:136px;margin:8px auto 18px;color:var(--blue)}.signal svg{width:100%;height:100%}.signal g{display:none}[data-state=ready] .signal-person,[data-state=done] .signal-check,[data-state=blocked] .signal-stop,[data-state=pending] .signal-wait,[data-state=uncertain] .signal-wait{display:inline}[data-state=done] .signal{color:var(--success)}[data-state=blocked] .signal{color:var(--danger)}[data-state=uncertain] .signal{color:#855000}#ticket-name,#gate-name{font-size:clamp(32px,10vw,48px);font-weight:650;line-height:1.25;letter-spacing:-.035em;margin:18px 0 38px}#ticket-state,#gate-state{font-size:15px;color:var(--muted)}[data-state=ready] #ticket-state,[data-state=done] #ticket-state,[data-state=ready] #gate-state,[data-state=done] #gate-state,#status[data-quiet=true]{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}#ticket-summary:empty,#gate-note:empty{display:none}
-#admit,#gate-admit,#next,#gate-next,#gate-retry,#return-to-reception{width:100%;min-height:72px;margin-top:12px;border-radius:999px}#next.secondary,#gate-next.secondary{background:var(--blue-soft);color:var(--blue)}#manual,#capture-fallback{background:transparent;padding:0}#manual>summary,#capture-fallback>summary{width:56px;height:56px;min-height:56px;margin:20px auto;border-radius:50%;background:#e5e5ea;color:#48484a}#manual>summary::after,#capture-fallback>summary::after{display:none}#manual[open],#capture-fallback[open]{padding:16px;background:var(--paper);border-radius:20px}#search,#manual-lookup{width:100%;margin-top:12px}#status{font-size:14px;color:var(--muted)}#camera-warning{color:var(--danger);font-weight:600}#reader{width:100%;overflow:hidden;border-radius:24px}#reader video,#reader canvas,#reader img{max-width:100%}#capture-controls{display:flex;justify-content:flex-end;gap:12px;margin:12px 0}#start{flex:1}#start:disabled{display:none}#stop{width:48px;padding:0;background:#e5e5ea;color:#48484a}#legacy-transfer{padding:16px;background:var(--paper);border-radius:20px;margin-top:20px}#owner>h2{margin:0 0 20px}#owner>details{margin:12px 0}#register,#mail-prepare,#mail-send,#mail-review,#setup-save{width:100%;margin-top:16px}#setup{padding:20px;background:var(--paper);border-radius:20px;margin-top:20px}#sync,#settings{width:100%;margin:8px 0}#mail-body{min-height:200px}
-@keyframes scan-ray{50%{opacity:.25}}@keyframes saving-turn{to{transform:rotate(360deg)}}.scan-ray{animation:scan-ray 1.8s ease-in-out infinite}[data-state=pending] .signal-wait circle{transform-origin:48px 48px;animation:saving-turn 1.6s linear infinite}@media(prefers-reduced-motion:reduce){.scan-ray,[data-state=pending] .signal-wait circle{animation:none}}
-#admit,#gate-admit{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#admit::before,#gate-admit::before{content:"";display:block;width:104px;height:48px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20104%2048%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2210%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M7%2043V31a10%2010%200%200%201%2020%200v12M40%2025h27m-9-9%209%209-9%209M79%206h16v37H79V6m-1%2037H71%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20104%2048%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2210%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M7%2043V31a10%2010%200%200%201%2020%200v12M40%2025h27m-9-9%209%209-9%209M79%206h16v37H79V6m-1%2037H71%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#next,#gate-next{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#next::before,#gate-next::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2016h22m-8-8%208%208-8%208%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2016h22m-8-8%208%208-8%208%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#gate-retry,#gate-skip{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#gate-retry::before,#gate-skip::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#start{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#start::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%2226%22%20height%3D%2220%22%20rx%3D%224%22%2F%3E%3Cpath%20d%3D%22m10%208%202-4h8l2%204%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2218%22%20r%3D%226%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%2226%22%20height%3D%2220%22%20rx%3D%224%22%2F%3E%3Cpath%20d%3D%22m10%208%202-4h8l2%204%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2218%22%20r%3D%226%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#stop{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#stop::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2218%22%20rx%3D%222%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2218%22%20rx%3D%222%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#management-toggle,#capture-fallback>summary{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#management-toggle::before,#capture-fallback>summary::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2216%22%20r%3D%221.7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#reception-info>summary{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#reception-info>summary::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M16%2014v9m0-15v1%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M16%2014v9m0-15v1%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#manual>summary{font-size:0!important;display:flex;align-items:center;justify-content:center;gap:0}
-#manual>summary::before{content:"";display:block;width:32px;height:32px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2213%22%20cy%3D%2213%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22m19%2019%209%209%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2213%22%20cy%3D%2213%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22m19%2019%209%209%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-#admit[data-action=retry]::before{width:40px;height:40px;mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M25%2011a10%2010%200%201%200%201%209M25%204v8h-8%22%2F%3E%3C%2Fsvg%3E")}
-#management-toggle::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203-1%204-4%202-4-1-2%205%203%203-1%205%204%203%204-1%204%203%204-3%205%201%203-4-1-4%203-4-3-4-4%201-3-3Z%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%225%22%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203-1%204-4%202-4-1-2%205%203%203-1%205%204%203%204-1%204%203%204-3%205%201%203-4-1-4%203-4-3-4-4%201-3-3Z%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%225%22%2F%3E%3C%2Fsvg%3E")}
-#management-toggle[aria-expanded=true]::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m20%206-10%2010%2010%2010%22%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m20%206-10%2010%2010%2010%22%2F%3E%3C%2Fsvg%3E")}
+      [hidden] {
+        display: none !important;
+      }
 
-#camera-settings{margin:16px 0}#camera-settings select{width:100%}
-#scan-confirmation{width:min(420px,calc(100% - 32px));padding:24px;border:0;border-radius:24px;background:var(--paper);color:var(--ink);box-shadow:0 12px 40px #0003}
-#scan-confirmation::backdrop{background:#0007}
-#scanned-ticket-id{font-size:clamp(24px,7vw,36px);font-weight:650;overflow-wrap:anywhere}
-</style>
-</head>
-<body>
-<main>
-  <h1 id="scanner-title">QRを読み取る</h1>
-  <div id="camera-settings">
-    <label for="camera-device">使うカメラ</label>
-    <select id="camera-device"><option value="">自動選択（背面優先）</option></select>
+      html {
+        scroll-padding-block: 1.5rem;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--canvas);
+        font: 1rem/1.65 system-ui, 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif;
+        overflow-wrap: anywhere;
+      }
+
+      main {
+        width: 100%;
+        max-width: 38rem;
+        margin-inline: auto;
+        padding: max(1.25rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(2rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+
+      h2 {
+        font-size: 1.25rem;
+        line-height: 1.35;
+      }
+
+      p {
+        margin-block: 0.75rem;
+      }
+
+      ::selection {
+        color: var(--ink);
+        background: #c7dcff;
+      }
+
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+      }
+
+      button,
+      summary,
+      input,
+      textarea,
+      select,
+      label {
+        touch-action: manipulation;
+      }
+
+      button,
+      summary {
+        cursor: pointer;
+      }
+
+      button {
+        min-width: 0;
+        min-height: 3.125rem;
+        max-width: 100%;
+        padding: 0.65rem 1rem;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        background: var(--blue);
+        color: var(--paper);
+        font-weight: 700;
+        line-height: 1.4;
+      }
+
+      button:hover:enabled {
+        background: var(--blue-hover);
+      }
+
+      button.secondary {
+        border-color: var(--line);
+        background: var(--paper);
+        color: var(--blue);
+      }
+
+      button.secondary:hover:enabled {
+        background: var(--blue-soft);
+        border-color: var(--blue);
+      }
+
+      button:disabled {
+        opacity: 0.65;
+        cursor: default;
+      }
+
+      :where(button, summary, input, textarea, select):focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+      }
+
+      input:not([type='checkbox']),
+      textarea,
+      select {
+        width: 100%;
+        min-width: 0;
+        min-height: 3rem;
+        padding: 0.65rem 0.75rem;
+        border: 1px solid var(--control-line);
+        border-radius: 8px;
+        color: var(--ink);
+        background: var(--paper);
+        caret-color: var(--blue);
+        scroll-margin-block: 1rem;
+      }
+
+      input:disabled,
+      textarea:disabled,
+      select:disabled {
+        background: var(--canvas);
+      }
+
+      label {
+        display: block;
+        margin: 1rem 0 0.35rem;
+        font-weight: 650;
+      }
+
+      summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        min-height: 3.25rem;
+        list-style: none;
+        font-weight: 650;
+      }
+
+      summary::-webkit-details-marker {
+        display: none;
+      }
+
+      summary::after {
+        content: '';
+        flex: 0 0 0.48rem;
+        width: 0.48rem;
+        height: 0.48rem;
+        margin-right: 0.25rem;
+        border: solid currentColor;
+        border-width: 0 2px 2px 0;
+        transform: rotate(-45deg);
+      }
+
+      details[open] > summary::after {
+        transform: rotate(45deg);
+      }
+
+      details {
+        min-width: 0;
+      }
+
+      .note {
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+
+      [role='status'],
+      [role='alert'] {
+        white-space: pre-wrap;
+      }
+
+      [role='status']:empty,
+      [role='alert']:empty {
+        display: none;
+      }
+
+      .scanner-title {
+        padding-bottom: 0.875rem;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .camera-settings {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        align-items: center;
+        gap: 0.75rem;
+        margin-block: 1rem;
+      }
+
+      .camera-settings label {
+        margin: 0;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.625rem;
+      }
+
+      .actions > button {
+        flex: 1 1 8rem;
+      }
+
+      .capture-controls {
+        margin-top: 0.75rem;
+      }
+
+      .start:disabled {
+        display: none;
+      }
+
+      .capture-controls .stop {
+        flex: 0 1 auto;
+        border-color: var(--line);
+        background: var(--paper);
+        color: var(--blue);
+      }
+
+      .capture-controls .stop:disabled {
+        display: none;
+      }
+
+      .capture-controls .stop:hover:enabled {
+        background: var(--blue-soft);
+        border-color: var(--blue);
+      }
+
+      .camera-preview {
+        margin-block: 0.875rem;
+      }
+
+      .camera-preview-title {
+        margin-bottom: 0.5rem;
+        font-size: 1rem;
+      }
+
+      .camera-reader {
+        width: 100%;
+        overflow: hidden;
+        border-radius: var(--radius);
+        background: var(--ink);
+      }
+
+      .camera-reader video {
+        display: block;
+      }
+
+      .camera-reader video,
+      .camera-reader canvas,
+      .camera-reader img {
+        max-width: 100%;
+      }
+
+      .screen-status,
+      .camera-warning {
+        margin-block: 0.875rem;
+        padding: 0.625rem 0.75rem;
+        border-radius: 8px;
+        background: var(--blue-soft);
+        color: var(--ink);
+        font-size: 0.875rem;
+      }
+
+      .camera-warning {
+        background: var(--red-soft);
+        color: var(--red);
+        font-weight: 650;
+      }
+
+      .capture-fallback {
+        margin-top: 0.875rem;
+        padding-inline: 1rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--paper);
+      }
+
+      .capture-fallback[open] {
+        padding-bottom: 1rem;
+      }
+
+      .capture-fallback > summary {
+        margin-inline: -1rem;
+        padding-inline: 1rem;
+        border-radius: 13px;
+      }
+
+      .capture-fallback[open] > summary {
+        border-radius: 13px 13px 0 0;
+        background: var(--blue-soft);
+        color: var(--blue);
+      }
+
+      summary:hover {
+        color: var(--blue);
+      }
+
+      summary:focus-visible {
+        outline-offset: -3px;
+      }
+
+      .gate-options {
+        margin-top: 0.75rem;
+      }
+
+      .manual-ticket,
+      .ticket-id,
+      .scanned-ticket-id {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .manual-lookup,
+      .gate-skip,
+      .retry,
+      .return-to-reception {
+        width: 100%;
+        margin-top: 0.75rem;
+      }
+
+      .scan-confirmation {
+        width: min(26rem, calc(100% - 2rem));
+        padding: 1.25rem;
+        border: 0;
+        border-radius: var(--radius);
+        background: var(--paper);
+        color: var(--ink);
+        box-shadow: 0 12px 40px #12243a33;
+      }
+
+      .scan-confirmation::backdrop {
+        background: #12243a80;
+      }
+
+      .scanned-ticket-id {
+        margin-block: 0.625rem 1rem;
+        font-size: 1.75rem;
+        font-weight: 700;
+      }
+
+      .admission-gate {
+        --state-ink: var(--blue);
+        --state-fill: var(--blue-soft);
+        display: grid;
+        grid-template-columns: 2.25rem minmax(0, 1fr);
+        align-items: center;
+        gap: 0.5rem 0.625rem;
+        margin-top: 1rem;
+        padding: 1.125rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--paper);
+      }
+
+      .admission-gate[data-state='done'] {
+        --state-ink: var(--green);
+        --state-fill: var(--green-soft);
+      }
+
+      .admission-gate[data-state='blocked'] {
+        --state-ink: var(--red);
+        --state-fill: var(--red-soft);
+      }
+
+      .admission-gate[data-state='uncertain'] {
+        --state-ink: var(--amber);
+        --state-fill: var(--amber-soft);
+      }
+
+      .signal {
+        display: grid;
+        place-items: center;
+        width: 2.25rem;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: var(--state-fill);
+        color: var(--state-ink);
+      }
+
+      .signal svg {
+        width: 1.45rem;
+        height: 1.45rem;
+      }
+
+      .signal g {
+        display: none;
+      }
+
+      [data-state='ready'] .signal-person,
+      [data-state='done'] .signal-check,
+      [data-state='blocked'] .signal-stop,
+      [data-state='pending'] .signal-wait,
+      [data-state='uncertain'] .signal-wait {
+        display: inline;
+      }
+
+      .gate-state {
+        margin: 0;
+        color: var(--state-ink);
+        font-weight: 700;
+      }
+
+      .gate-name,
+      .gate-note,
+      .admission-gate > button {
+        grid-column: 1 / -1;
+      }
+
+      .gate-name {
+        margin-top: 0.25rem;
+        font-size: 1.75rem;
+        font-weight: 700;
+        line-height: 1.28;
+      }
+
+      .gate-note {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .gate-note:empty {
+        display: none;
+      }
+
+      .admission-gate > button {
+        margin-top: 0.35rem;
+      }
+
+      .admission-gate:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+      }
+
+      .gate-name:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="scanner-title" class="scanner-title">QRを読み取る</h1>
+      <div id="camera-settings" class="camera-settings">
+        <label for="camera-device">使うカメラ</label>
+        <select id="camera-device"><option value="">自動選択（背面優先）</option></select>
+      </div>
+      <div id="capture-controls" class="actions capture-controls">
+    <button id="start" type="button" aria-label="カメラを開始" class="start">カメラを開始</button>
+    <button id="stop" type="button" disabled aria-label="カメラを停止" class="stop">停止</button>
   </div>
-  <div id="capture-controls" class="actions">
-    <button id="start" type="button" aria-label="カメラを開始">カメラを開始</button>
-    <button id="stop" type="button" disabled aria-label="カメラを停止">停止</button>
-  </div>
-  <div id="scan-guide" hidden role="img" aria-label="来場者のスマホに表示されたQRへ、受付のカメラを向ける"><svg class="phone-pair" viewBox="0 0 260 140" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="8" width="76" height="124" rx="12"/><path d="M38 20h24M40 120h20"/><g stroke-width="3"><path d="M29 42h15v15H29zm27 0h15v15H56zM29 69h15v15H29zm27 0h7v7h8v8H56z"/></g><path class="scan-ray" d="M102 49h44m-10-10 10 10-10 10M102 87h44"/><rect x="172" y="8" width="76" height="124" rx="12"/><path d="M198 20h24M200 120h20"/><path d="M188 53V40h13m18 0h13v13m-44 25v13h13m18 0h13V78"/><path d="M201 57h18v18h-18z"/></svg></div>
-  <div id="reader"></div>
-  <section id="gate" tabindex="-1" hidden aria-label="来場者の確認">
-    <div class="signal" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><g class="signal-person"><circle cx="48" cy="29" r="13"/><path d="M24 75v-8a24 24 0 0 1 48 0v8"/></g><g class="signal-check"><circle cx="48" cy="48" r="37"/><path d="m29 48 13 13 25-28"/></g><g class="signal-stop"><path d="m33 11 30 0 22 22v30L63 85H33L11 63V33Z"/><path d="M48 29v24m0 14v1"/></g><g class="signal-wait"><circle cx="48" cy="48" r="36" stroke-dasharray="140 86"/><path d="M48 26v24l14 9"/></g></svg></div>
-    <p id="gate-state" role="status" aria-live="polite"></p>
-    <h2 id="gate-name"></h2><p id="gate-note"></p>
-    <button id="gate-admit" type="button" hidden aria-label="名前を確認して入場を受け付ける">確認して入場</button>
-    <button id="gate-retry" type="button" hidden aria-label="同じ受付の結果をもう一度確認する">受付できたか確認する</button>
-    <button id="gate-next" aria-label="次の人のQRを読み取る" type="button" hidden>次へ</button>
-  </section>
-  <dialog id="scan-confirmation" aria-labelledby="scan-confirmation-title" aria-describedby="scanned-ticket-id">
-    <h2 id="scan-confirmation-title">読み取ったチケット番号</h2>
-    <p id="scanned-ticket-id"></p>
-    <form method="dialog" class="actions">
+      <section id="camera-preview" aria-labelledby="camera-preview-title" hidden class="camera-preview">
+        <h2 id="camera-preview-title" class="camera-preview-title">カメラ映像</h2>
+        <div id="reader" class="camera-reader"></div>
+      </section>
+      <section id="gate" tabindex="-1" hidden aria-label="来場者の確認" class="admission-gate">
+        <div class="signal" aria-hidden="true">
+          <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+            <g class="signal-person">
+              <circle cx="48" cy="29" r="13"/>
+              <path d="M24 75v-8a24 24 0 0 1 48 0v8"/>
+            </g>
+            <g class="signal-check">
+              <circle cx="48" cy="48" r="37"/>
+              <path d="m29 48 13 13 25-28"/>
+            </g>
+            <g class="signal-stop">
+              <path d="m33 11 30 0 22 22v30L63 85H33L11 63V33Z"/>
+              <path d="M48 29v24m0 14v1"/>
+            </g>
+            <g class="signal-wait">
+              <circle cx="48" cy="48" r="36" stroke-dasharray="140 86"/>
+              <path d="M48 26v24l14 9"/>
+            </g>
+          </svg>
+        </div>
+        <p id="gate-state" role="status" aria-live="polite" class="gate-state"></p>
+        <h2 id="gate-name" class="gate-name"></h2>
+        <p id="gate-note" class="gate-note"></p>
+        <button id="gate-admit" type="button" hidden aria-label="名前を確認して入場を受け付ける">確認して入場</button>
+        <button id="gate-retry" type="button" hidden aria-label="同じ受付の結果をもう一度確認する">受付できたか確認する</button>
+        <button id="gate-next" aria-label="次の人のQRを読み取る" type="button" hidden>次へ</button>
+      </section>
+      <dialog id="scan-confirmation" aria-labelledby="scan-confirmation-title" aria-describedby="scanned-ticket-id" class="scan-confirmation">
+        <h2 id="scan-confirmation-title">読み取ったチケット番号</h2>
+        <p id="scanned-ticket-id" class="scanned-ticket-id"></p>
+        <form method="dialog" class="actions">
       <button type="submit" value="cancel" class="secondary" autofocus>取り消す</button>
       <button type="submit" value="confirm">確認して進む</button>
     </form>
-  </dialog>
-  <p id="camera-warning" role="alert"></p>
-  <p id="status" role="status" aria-live="polite">「カメラを開始」を押すと、カメラの利用許可を確認します。</p>
-  <button id="return-to-reception" type="button" hidden>受付画面へ戻る</button>
-  <details id="capture-fallback"><summary aria-label="読み直し・番号入力">読み直す・番号入力</summary>
-  <div id="gate-options" hidden><button id="gate-skip" type="button" aria-label="別のチケットを読み直す">別のチケットを読む</button></div><section>
-    <div id="manual-gate" hidden><label for="manual-ticket">チケット番号を入力</label><input id="manual-ticket" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="search"><button id="manual-lookup" type="button">この番号で探す</button></div>
-  </section>
-  <section id="legacy-transfer">
-    <label for="ticket-id">読み取ったチケット番号</label>
-    <input id="ticket-id" readonly autocomplete="off">
-    <button id="retry" type="button" disabled>受付画面へもう一度送る</button>
-    <p class="note">読取完了は入場許可ではありません。受付画面へ戻り、「対照表」シートで確認してください。戻れない場合はIDを選択してコピー・手入力できます。</p>
-  </section>
-  </details>
-</main>
-<script>
+      </dialog>
+      <p id="camera-warning" role="alert" class="camera-warning"></p>
+      <p id="status" role="status" aria-live="polite" class="screen-status">「カメラを開始」を押すと、カメラの利用許可を確認します。</p>
+      <button id="return-to-reception" type="button" hidden class="return-to-reception">受付画面へ戻る</button>
+      <details id="capture-fallback" class="capture-fallback">
+        <summary aria-label="読み直し・番号入力">読み直す・番号入力</summary>
+        <div id="gate-options" hidden class="gate-options"><button id="gate-skip" type="button" aria-label="別のチケットを読み直す" class="gate-skip">別のチケットを読む</button></div>
+        <section>
+          <div id="manual-gate" hidden>
+            <label for="manual-ticket">チケット番号を入力</label>
+            <input id="manual-ticket" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="search" class="manual-ticket">
+            <button id="manual-lookup" type="button" class="manual-lookup">この番号で探す</button>
+          </div>
+        </section>
+        <section id="legacy-transfer">
+          <label for="ticket-id">読み取ったチケット番号</label>
+          <input id="ticket-id" readonly autocomplete="off" class="ticket-id">
+          <button id="retry" type="button" disabled class="retry">受付画面へもう一度送る</button>
+          <p class="note">読取完了は入場許可ではありません。受付画面へ戻り、「対照表」シートで確認してください。戻れない場合はIDを選択してコピー・手入力できます。</p>
+        </section>
+      </details>
+    </main>
+    <script>
 var cameraReader = null;
 var cancelCameraFrameScan = null;
 var cameraRunning = false;
@@ -246,11 +703,11 @@ function updateCameraButtons() {
   const busy = reading || cameraStarting || cameraStopping;
   const gateActive = !!cameraReceptionCycle;
   const awaitingConfirmation = cameraPendingTicketId !== null;
-  document.getElementById('scan-guide').hidden = !reading || gateActive;
+  const showPreview = (cameraStarting || reading) && !cameraStopRequested && !gateActive && !awaitingConfirmation;
+  document.getElementById('camera-preview').hidden = !showPreview;
   const status = document.getElementById('status');
   status.dataset.quiet = String(reading && !gateActive && status.textContent === CAMERA_READY_MESSAGE);
-  document.getElementById('reader').hidden = gateActive || cameraPaused;
-  document.getElementById('camera-settings').hidden = gateActive;
+  document.getElementById('camera-settings').hidden = gateActive || reading;
   document.getElementById('camera-device').disabled = cameraRunning || busy || awaitingConfirmation;
   document.getElementById('capture-controls').hidden = gateActive && !cameraRunning && !cameraStarting && !cameraStopping;
   document.getElementById('start').disabled = busy || gateActive || awaitingConfirmation;
@@ -579,6 +1036,6 @@ if(cameraReceptionMode()){
   document.getElementById('status').textContent='準備中…';
   void startCamera();
 }
-</script>
-</body>
+    </script>
+  </body>
 </html>
