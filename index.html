@@ -971,9 +971,15 @@ function cameraVideoTracks() {
 
 async function startCameraReader(camera, readGeneration) {
   const reader = new Html5Qrcode('reader', { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] });
+  // videoConstraints replaces the library's camera selection, so keep the selected device or rear-camera preference.
+  const videoConstraints = {
+    ...(typeof camera === 'string' ? { deviceId: { exact: camera } } : camera),
+    width: { ideal: 640 },
+    height: { ideal: 480 }
+  };
   cameraReader = reader;
   try {
-    await reader.start(camera, { fps: 30 }, value => {
+    await reader.start(camera, { fps: 30, videoConstraints }, value => {
       if (cameraReader === reader) receiveDecodedTicket(value, readGeneration);
     });
   } catch (error) {
