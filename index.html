@@ -2,7 +2,9 @@
 <!-- Deploy THIS file to a separate HTTPS host, not to the Apps Script HTML service.
      Based on rameezscripts/fix-camera-apps-script-barcode-scanner (README: Free to use).
      Camera start/configuration adapted; unsafe no-cors POST and innerHTML history removed.
-     html5-qrcode 2.3.8 by Minhaz / mebjas, Apache-2.0; see development/CAMERA.md. -->
+     html5-qrcode 2.3.8 by Minhaz / mebjas, Apache-2.0; see development/CAMERA.md.
+     Toolbar and result layout reference: pretixSCAN Android (pretix, Apache-2.0).
+     https://github.com/pretix/pretixscan-android -->
 <html lang="ja">
   <head>
     <meta name="robots" content="noindex">
@@ -13,19 +15,19 @@
     <title>チケットQRカメラ</title>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
     <style>
-      /* Keep these tokens in sync with Reception.html. This page is also served from GitHub Pages. */
+      /* This standalone page is also served from GitHub Pages. */
 
       :root {
         color-scheme: light;
-        --canvas: #eef3fa;
+        --canvas: #f5f4f8;
         --paper: #fff;
         --ink: #12243a;
         --muted: #465971;
         --line: #cbd6e4;
         --control-line: #8392a6;
-        --blue: #164da6;
-        --blue-hover: #0f3b83;
-        --blue-soft: #e7effc;
+        --blue: #484f8f;
+        --blue-hover: #353b73;
+        --blue-soft: #eeedf9;
         --green: #14613d;
         --green-soft: #e8f5ed;
         --red: #a33129;
@@ -56,10 +58,15 @@
       }
 
       main {
+        display: flex;
+        flex-direction: column;
         width: 100%;
-        max-width: 38rem;
+        max-width: 48rem;
+        min-height: 100vh;
+        min-height: 100svh;
         margin-inline: auto;
-        padding: max(1.25rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(2rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+        padding-top: env(safe-area-inset-top, 0px);
+        background: var(--ink);
       }
 
       h1,
@@ -222,21 +229,39 @@
         display: none;
       }
 
+      .scanner-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        min-height: 3.5rem;
+        padding-inline: 0.875rem 0.375rem;
+        background: #391f48;
+        color: var(--paper);
+      }
+
       .scanner-title {
-        padding-bottom: 0.875rem;
-        border-bottom: 1px solid var(--line);
+        font-size: 1.125rem;
+      }
+
+      .scanner-search {
+        flex-shrink: 0;
+        min-height: 2.75rem;
+        padding: 0.5rem 0.625rem;
+        background: transparent;
+        font-size: 0.875rem;
+      }
+
+      .scanner-search:hover:enabled {
+        background: #583367;
+      }
+
+      .scanner-search:focus-visible {
+        outline-color: var(--paper);
       }
 
       .camera-settings {
-        display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
-        align-items: center;
-        gap: 0.75rem;
-        margin-block: 1rem;
-      }
-
-      .camera-settings label {
-        margin: 0;
+        margin-top: 1rem;
       }
 
       .actions {
@@ -250,7 +275,12 @@
       }
 
       .capture-controls {
-        margin-top: 0.75rem;
+        margin-left: auto;
+        flex-shrink: 0;
+      }
+
+      .capture-controls > button {
+        flex-basis: auto;
       }
 
       .start:disabled {
@@ -258,7 +288,7 @@
       }
 
       .capture-controls .stop {
-        flex: 0 1 auto;
+        flex: 1 1 auto;
         border-color: var(--line);
         background: var(--paper);
         color: var(--blue);
@@ -273,24 +303,73 @@
         border-color: var(--blue);
       }
 
+      .scanner-stage {
+        position: relative;
+        isolation: isolate;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 20rem;
+        padding: 1rem max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+        background: #16131b;
+      }
+
+      .scanner-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 0.5rem;
+        margin-top: auto;
+      }
+
+      .scanner-actions:has(.capture-fallback[hidden] + .capture-controls[hidden]) {
+        display: none;
+      }
+
       .camera-preview {
-        margin-block: 0.875rem;
+        position: absolute;
+        inset: 0;
+        z-index: -1;
       }
 
       .camera-preview-title {
-        margin-bottom: 0.5rem;
-        font-size: 1rem;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
 
       .camera-reader {
+        position: relative;
+        display: grid;
+        align-items: center;
         width: 100%;
+        height: 100%;
         overflow: hidden;
-        border-radius: var(--radius);
         background: var(--ink);
       }
 
       .camera-reader video {
         display: block;
+        max-height: calc(100svh - 3.5rem);
+        object-fit: contain;
+      }
+
+      .camera-reader::after {
+        content: '';
+        position: absolute;
+        z-index: 1;
+        top: 50%;
+        left: 50%;
+        width: min(56%, 12rem);
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        border: 2px solid white;
+        border-radius: 12px;
+        box-shadow: 0 0 0 1px #12243a;
+        pointer-events: none;
       }
 
       .camera-reader video,
@@ -301,12 +380,24 @@
 
       .screen-status,
       .camera-warning {
-        margin-block: 0.875rem;
+        margin-block: 0 0.75rem;
         padding: 0.625rem 0.75rem;
         border-radius: 8px;
         background: var(--blue-soft);
         color: var(--ink);
         font-size: 0.875rem;
+      }
+
+      .screen-status[data-quiet='true'],
+      .scanner-stage:not(:has(.camera-preview:not([hidden]))) .screen-status {
+        background: #16131be8;
+        color: var(--paper);
+        text-align: center;
+      }
+
+      .screen-status[data-quiet='true'] {
+        order: 1;
+        margin: 0.625rem 0 0;
       }
 
       .camera-warning {
@@ -315,28 +406,44 @@
         font-weight: 650;
       }
 
-      .capture-fallback {
-        margin-top: 0.875rem;
-        padding-inline: 1rem;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        background: var(--paper);
+      .last-admission {
+        align-self: flex-start;
+        margin: 0 0 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+        background: var(--green-soft);
+        color: var(--green);
+        font-weight: 700;
       }
 
-      .capture-fallback[open] {
-        padding-bottom: 1rem;
+      .capture-fallback {
+        flex: 1 1 10rem;
       }
 
       .capture-fallback > summary {
-        margin-inline: -1rem;
-        padding-inline: 1rem;
-        border-radius: 13px;
+        width: fit-content;
+        min-height: 3.125rem;
+        padding-inline: 0.75rem;
+        color: var(--paper);
+        background: #16131be8;
+        border-radius: 8px;
       }
 
-      .capture-fallback[open] > summary {
-        border-radius: 13px 13px 0 0;
-        background: var(--blue-soft);
-        color: var(--blue);
+      .capture-fallback > summary:hover,
+      .capture-fallback > summary:focus-visible {
+        color: var(--paper);
+        outline-color: var(--paper);
+      }
+
+      .fallback-panel {
+        position: absolute;
+        z-index: 2;
+        inset: 1rem 1rem auto;
+        max-height: calc(100% - 6rem);
+        padding: 0 1rem 1rem;
+        overflow: auto;
+        background: var(--paper);
+        border-radius: var(--radius);
       }
 
       summary:hover {
@@ -348,7 +455,7 @@
       }
 
       .gate-options {
-        margin-top: 0.75rem;
+        grid-column: 1 / -1;
       }
 
       .manual-ticket,
@@ -359,10 +466,14 @@
 
       .manual-lookup,
       .gate-skip,
-      .retry,
-      .return-to-reception {
+      .retry {
         width: 100%;
         margin-top: 0.75rem;
+      }
+
+      .return-to-reception {
+        align-self: flex-start;
+        margin-bottom: 0.75rem;
       }
 
       .scan-confirmation {
@@ -389,10 +500,8 @@
         --state-ink: var(--blue);
         --state-fill: var(--blue-soft);
         display: grid;
-        grid-template-columns: 2.25rem minmax(0, 1fr);
-        align-items: center;
-        gap: 0.5rem 0.625rem;
-        margin-top: 1rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
         padding: 1.125rem;
         border: 1px solid var(--line);
         border-radius: var(--radius);
@@ -404,11 +513,17 @@
         --state-fill: var(--green-soft);
       }
 
+      .admission-gate[data-state='ready'] {
+        --state-ink: var(--green);
+        --state-fill: var(--green-soft);
+      }
+
       .admission-gate[data-state='blocked'] {
         --state-ink: var(--red);
         --state-fill: var(--red-soft);
       }
 
+      .admission-gate[data-state='used'],
       .admission-gate[data-state='uncertain'] {
         --state-ink: var(--amber);
         --state-fill: var(--amber-soft);
@@ -435,6 +550,7 @@
 
       [data-state='ready'] .signal-person,
       [data-state='done'] .signal-check,
+      [data-state='used'] .signal-wait,
       [data-state='blocked'] .signal-stop,
       [data-state='pending'] .signal-wait,
       [data-state='uncertain'] .signal-wait {
@@ -445,6 +561,28 @@
         margin: 0;
         color: var(--state-ink);
         font-weight: 700;
+      }
+
+      .gate-result {
+        display: grid;
+        justify-items: center;
+        gap: 0.375rem;
+        margin: -1.125rem -1.125rem 0;
+        padding: 1rem;
+        border-radius: var(--radius) var(--radius) 0 0;
+        background: var(--state-ink);
+        color: var(--paper);
+        text-align: center;
+      }
+
+      .gate-result .gate-state {
+        color: inherit;
+      }
+
+      .gate-ticket-id {
+        margin: 0;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
       }
 
       .gate-name,
@@ -473,6 +611,50 @@
         margin-top: 0.35rem;
       }
 
+      .admit-controls {
+        min-width: 0;
+        margin: 0.35rem 0 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .admit-slide {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 3.5rem;
+        padding-inline: 3.25rem;
+        border-radius: 10px;
+        background: var(--blue);
+        color: var(--paper);
+        font-weight: 700;
+        text-align: center;
+        user-select: none;
+      }
+
+      .admit-slide-thumb {
+        position: absolute;
+        inset: 0.25rem auto 0.25rem 0.25rem;
+        display: grid;
+        place-items: center;
+        width: 3rem;
+        border-radius: 7px;
+        background: var(--paper);
+        color: var(--blue);
+        font-size: 1.5rem;
+        cursor: grab;
+        touch-action: none;
+        transform: translateX(var(--admit-slide-offset, 0px));
+      }
+
+      .admit-slide-thumb:active {
+        cursor: grabbing;
+      }
+
+      .admit-confirm-option {
+        margin-top: 0.5rem;
+      }
+
       .admission-gate:focus-visible {
         outline: 3px solid var(--blue);
         outline-offset: 3px;
@@ -485,20 +667,20 @@
   </head>
   <body>
     <main>
-      <h1 id="scanner-title" class="scanner-title">QRを読み取る</h1>
-      <div id="camera-settings" class="camera-settings">
-        <label for="camera-device">使うカメラ</label>
-        <select id="camera-device"><option value="">自動選択（背面優先）</option></select>
-      </div>
-      <div id="capture-controls" class="actions capture-controls">
-    <button id="start" type="button" aria-label="カメラを開始" class="start">カメラを開始</button>
-    <button id="stop" type="button" disabled aria-label="カメラを停止" class="stop">停止</button>
-  </div>
+      <header class="scanner-toolbar">
+        <h1 id="scanner-title" class="scanner-title">QRを読み取る</h1>
+        <button id="scanner-search" class="scanner-search" type="button" hidden aria-controls="capture-fallback">番号で探す</button>
+      </header>
+      <div class="scanner-stage">
       <section id="camera-preview" aria-labelledby="camera-preview-title" hidden class="camera-preview">
         <h2 id="camera-preview-title" class="camera-preview-title">カメラ映像</h2>
         <div id="reader" class="camera-reader"></div>
       </section>
+      <p id="camera-warning" role="alert" class="camera-warning"></p>
+      <p id="last-admission" role="status" class="last-admission"></p>
+      <p id="status" role="status" aria-live="polite" class="screen-status">「カメラを開始」を押すと、カメラの利用許可を確認します。</p>
       <section id="gate" tabindex="-1" hidden aria-label="来場者の確認" class="admission-gate">
+        <div class="gate-result">
         <div class="signal" aria-hidden="true">
           <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
             <g class="signal-person">
@@ -521,25 +703,35 @@
         </div>
         <p id="gate-state" role="status" aria-live="polite" class="gate-state"></p>
         <h2 id="gate-name" class="gate-name"></h2>
+        <p id="gate-ticket-id" class="gate-ticket-id"></p>
+        </div>
         <p id="gate-note" class="gate-note"></p>
-        <button id="gate-admit" type="button" hidden aria-label="名前を確認して入場を受け付ける">確認して入場</button>
+        <fieldset id="gate-admit" class="admit-controls" aria-label="入場確定" hidden>
+          <div id="admit-slide-track" class="admit-slide" aria-hidden="true">
+            右にスライドして入場
+            <span id="admit-slide-thumb" class="admit-slide-thumb">→</span>
+          </div>
+          <button id="admit-confirm-option" type="button" class="secondary admit-confirm-option">ボタンで確認する</button>
+        </fieldset>
         <button id="gate-retry" type="button" hidden aria-label="同じ受付の結果をもう一度確認する">受付できたか確認する</button>
         <button id="gate-next" aria-label="次の人のQRを読み取る" type="button" hidden>次へ</button>
+        <div id="gate-options" hidden class="gate-options">
+          <button id="gate-skip" type="button" class="gate-skip secondary">別のチケットを読む</button>
+        </div>
       </section>
       <dialog id="scan-confirmation" aria-labelledby="scan-confirmation-title" aria-describedby="scanned-ticket-id" class="scan-confirmation">
         <h2 id="scan-confirmation-title">読み取ったチケット番号</h2>
         <p id="scanned-ticket-id" class="scanned-ticket-id"></p>
         <form method="dialog" class="actions">
-      <button type="submit" value="cancel" class="secondary" autofocus>取り消す</button>
-      <button type="submit" value="confirm">確認して進む</button>
-    </form>
+          <button type="submit" value="cancel" class="secondary" autofocus>取り消す</button>
+          <button type="submit" value="confirm">確認して進む</button>
+        </form>
       </dialog>
-      <p id="camera-warning" role="alert" class="camera-warning"></p>
-      <p id="status" role="status" aria-live="polite" class="screen-status">「カメラを開始」を押すと、カメラの利用許可を確認します。</p>
       <button id="return-to-reception" type="button" hidden class="return-to-reception">受付画面へ戻る</button>
+      <div class="scanner-actions">
       <details id="capture-fallback" class="capture-fallback">
-        <summary aria-label="読み直し・番号入力">読み直す・番号入力</summary>
-        <div id="gate-options" hidden class="gate-options"><button id="gate-skip" type="button" aria-label="別のチケットを読み直す" class="gate-skip">別のチケットを読む</button></div>
+        <summary id="capture-fallback-label">カメラ設定・読み取り結果</summary>
+        <div class="fallback-panel">
         <section>
           <div id="manual-gate" hidden>
             <label for="manual-ticket">チケット番号を入力</label>
@@ -553,7 +745,18 @@
           <button id="retry" type="button" disabled class="retry">受付画面へもう一度送る</button>
           <p class="note">読取完了は入場許可ではありません。受付画面へ戻り、「対照表」シートで確認してください。戻れない場合はIDを選択してコピー・手入力できます。</p>
         </section>
+        <div id="camera-settings" class="camera-settings">
+          <label for="camera-device">使うカメラ</label>
+          <select id="camera-device"><option value="">自動選択（背面優先）</option></select>
+        </div>
+        </div>
       </details>
+      <div id="capture-controls" class="actions capture-controls">
+        <button id="start" type="button" class="start">カメラを開始</button>
+        <button id="stop" type="button" disabled class="stop">カメラを停止</button>
+      </div>
+      </div>
+      </div>
     </main>
     <script>
 var cameraReader = null;
@@ -564,6 +767,7 @@ var cameraStarting = false;
 var cameraStopping = false;
 var cameraStopRequested = false;
 var cameraCaptured = false;
+var lastAdmittedCameraTicketId = '';
 var cameraPendingTicketId = null;
 var cameraTransfer = null;
 var cameraAckTimer = null;
@@ -571,7 +775,7 @@ var cameraReadGeneration = 0;
 var CAMERA_ACK_TIMEOUT_MS = 5000;
 var cameraReceptionCycle = null;
 var cameraReceptionTimer = null;
-const CAMERA_READY_MESSAGE = 'チケットのQRをかざしてください。';
+const CAMERA_READY_MESSAGE = 'チケットのQRを枠に合わせてください。';
 const INVALID_QR_MESSAGE = 'このイベントのチケット番号の形式ではありません。別のQRを読み取ってください。';
 var CAMERA_RECEPTION_REPLY_MS = 15000;
 
@@ -583,7 +787,7 @@ function newCameraCycleId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 
-/** The configured Google window owns auth and saving; this tab owns capture and the explicit confirmation button. */
+/** The configured Google window owns auth and saving; this tab owns capture and confirmation. */
 function requestCameraReception(action) {
   const cycle = cameraReceptionCycle, connection = cameraBridgeConnection();
   if (!cycle || cycle.waiting) return;
@@ -618,6 +822,7 @@ function requestCameraReception(action) {
 function cameraReceptionUncertain(message) {
   if (!cameraReceptionCycle) return;
   cameraReceptionCycle.waiting = false; cameraReceptionCycle.uncertain = true;
+  document.getElementById('gate').hidden = false;
   document.getElementById('gate').dataset.state = 'uncertain';
   document.getElementById('gate-state').textContent = '受付できたか確認してください';
   document.getElementById('gate-note').textContent = message;
@@ -643,7 +848,7 @@ function receiveCameraReception(event) {
   cycle.waiting = false; cycle.uncertain = false; cycle.name = ticket.name;
   cycle.canAdmit = data.action === 'lookup' && ticket.canAdmit === true && !ticket.entryAt;
   const admitted = data.action === 'admit' && ticket.status === 'admitted';
-  document.getElementById('gate').dataset.state = admitted ? 'done' : cycle.canAdmit ? 'ready' : 'blocked';
+  document.getElementById('gate').dataset.state = admitted ? 'done' : ticket.entryAt ? 'used' : cycle.canAdmit ? 'ready' : 'blocked';
   document.getElementById('gate-state').textContent = admitted ? '受付完了' : ticket.entryAt ? '入場済み' : cycle.canAdmit ? '入場可能' : '確認が必要';
   document.getElementById('gate-name').textContent = ticket.name || '名前が登録されていません';
   document.getElementById('gate-note').textContent = ticket.warning || (admitted || cycle.canAdmit || ticket.entryAt ? '' : ticket.issue || '運営担当者に確認してください。');
@@ -653,6 +858,14 @@ function receiveCameraReception(event) {
   document.getElementById('gate-options').hidden = !cycle.canAdmit;
   document.getElementById('gate-next').textContent = '次へ';
   document.getElementById('status').textContent = '';
+  if (admitted) {
+    lastAdmittedCameraTicketId = ticket.id;
+    if (!ticket.warning && cameraPaused && !document.hidden && !cameraStopRequested) {
+      document.getElementById('last-admission').textContent = ticket.name ? '受付完了　' + ticket.name : '受付完了';
+      void resumeCameraRead();
+      return;
+    }
+  }
   document.getElementById('gate').focus(); updateCameraButtons();
 }
 
@@ -707,6 +920,8 @@ function updateCameraButtons() {
   document.getElementById('camera-preview').hidden = !showPreview;
   const status = document.getElementById('status');
   status.dataset.quiet = String(reading && !gateActive && status.textContent === CAMERA_READY_MESSAGE);
+  document.getElementById('capture-fallback').hidden = gateActive;
+  document.getElementById('scanner-search').hidden = !cameraReceptionMode() || gateActive || awaitingConfirmation;
   document.getElementById('camera-settings').hidden = gateActive || reading;
   document.getElementById('camera-device').disabled = cameraRunning || busy || awaitingConfirmation;
   document.getElementById('capture-controls').hidden = gateActive && !cameraRunning && !cameraStarting && !cameraStopping;
@@ -912,7 +1127,7 @@ async function suspendCameraAfterRead() {
 
 /** A result belongs to one read generation; manual cancellation rejects even a valid late ID. */
 function receiveDecodedTicket(value, readGeneration = cameraReadGeneration) {
-  if (cameraCaptured || cameraStopRequested || readGeneration !== cameraReadGeneration) return;
+  if (cameraCaptured || cameraStopRequested || readGeneration !== cameraReadGeneration || value === lastAdmittedCameraTicketId) return;
   if (!validScannedTicketId(value)) {
     const status = document.getElementById('status');
     if (status.textContent !== INVALID_QR_MESSAGE) status.textContent = INVALID_QR_MESSAGE;
@@ -920,6 +1135,11 @@ function receiveDecodedTicket(value, readGeneration = cameraReadGeneration) {
     return;
   }
   cameraCaptured = true;
+  if (cameraReceptionMode()) {
+    void suspendCameraAfterRead();
+    acceptCameraTicket(value);
+    return;
+  }
   cameraPendingTicketId = value;
   const dialog = document.getElementById('scan-confirmation');
   document.getElementById('scanned-ticket-id').textContent = value;
@@ -950,7 +1170,11 @@ function notifyCameraBridge() {
   const ticketId = document.getElementById('ticket-id').value;
   if (!validTicketId(ticketId)) return;
   if (cameraReceptionMode()) {
-    if (!cameraReceptionCycle) cameraReceptionCycle = {cycleId:newCameraCycleId(),ticketId,waiting:false,uncertain:false,canAdmit:false};
+    if (!cameraReceptionCycle) {
+      cameraReceptionCycle = {cycleId:newCameraCycleId(),ticketId,waiting:false,uncertain:false,canAdmit:false};
+      document.getElementById('last-admission').textContent = '';
+    }
+    document.getElementById('gate-ticket-id').textContent = cameraReceptionCycle.ticketId;
     document.getElementById('status').textContent = '';
     requestCameraReception('lookup'); return;
   }
@@ -1000,7 +1224,57 @@ document.getElementById('return-to-reception').addEventListener('click', functio
   document.getElementById('status').textContent = 'このタブを閉じて受付画面へ戻ってください。';
 });
 document.getElementById('retry').addEventListener('click', notifyCameraBridge);
-document.getElementById('gate-admit').addEventListener('click', function(){ if(cameraReceptionCycle && cameraReceptionCycle.canAdmit) requestCameraReception('admit'); });
+function bindAdmissionSlide() {
+  const controls = document.getElementById('gate-admit');
+  const track = document.getElementById('admit-slide-track');
+  const thumb = document.getElementById('admit-slide-thumb');
+  let drag = null;
+
+  function reset(event) {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag = null;
+    thumb.style.setProperty('--admit-slide-offset', '0px');
+  }
+
+  thumb.addEventListener('pointerdown', event => {
+    if (drag || !event.isPrimary || event.button !== 0 || controls.hidden || controls.disabled || !cameraReceptionCycle?.canAdmit) return;
+    const bounds = track.getBoundingClientRect();
+    const handle = thumb.getBoundingClientRect();
+    const travel = bounds.right - handle.right - (handle.left - bounds.left);
+    if (travel <= 0) return;
+    thumb.setPointerCapture(event.pointerId);
+    drag = { pointerId: event.pointerId, startX: event.clientX, travel, cycle: cameraReceptionCycle };
+  });
+
+  thumb.addEventListener('pointermove', event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const offset = Math.max(0, Math.min(drag.travel, event.clientX - drag.startX));
+    thumb.style.setProperty('--admit-slide-offset', offset + 'px');
+  });
+
+  thumb.addEventListener('pointerup', event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const bounds = track.getBoundingClientRect();
+    const finished = drag.cycle === cameraReceptionCycle && !controls.hidden && !controls.disabled
+      && event.clientX - drag.startX >= drag.travel
+      && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+    reset(event);
+    if (finished) requestCameraReception('admit');
+  });
+
+  thumb.addEventListener('pointercancel', reset);
+  thumb.addEventListener('lostpointercapture', reset);
+}
+
+bindAdmissionSlide();
+document.getElementById('admit-confirm-option').addEventListener('click', () => {
+  const cycle = cameraReceptionCycle;
+  if (!cycle?.canAdmit || cycle.waiting) return;
+  const name = document.getElementById('gate-name').textContent;
+  if (window.confirm(name + ' さんの入場を確定しますか？') && cycle === cameraReceptionCycle) {
+    requestCameraReception('admit');
+  }
+});
 document.getElementById('gate-retry').addEventListener('click', function(){ if(cameraReceptionCycle) requestCameraReception(cameraReceptionCycle.action); });
 function readNextCameraTicket(){
   if (!cameraReceptionCycle || cameraReceptionCycle.waiting || (cameraReceptionCycle.uncertain && cameraReceptionCycle.action === 'admit')) return;
@@ -1015,6 +1289,11 @@ function lookupManualCameraTicket(){
   beginTicketRead();acceptCameraTicket(id);
 }
 document.getElementById('manual-lookup').addEventListener('click', lookupManualCameraTicket);
+document.getElementById('scanner-search').addEventListener('click', function () {
+  const fallback = document.getElementById('capture-fallback');
+  fallback.open = true;
+  document.getElementById('capture-fallback-label').focus();
+});
 document.getElementById('capture-fallback').addEventListener('toggle',function(){
   if(cameraReceptionMode() && document.getElementById('capture-fallback').open && !cameraReceptionCycle
       && (cameraRunning || cameraStarting)) void stopCamera();
@@ -1031,6 +1310,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 void refreshCameraChoices();
 if(cameraReceptionMode()){
   document.getElementById('scanner-title').textContent='入場受付';
+  document.getElementById('capture-fallback-label').textContent='チケット番号で探す・カメラ設定';
   document.getElementById('legacy-transfer').hidden=true;
   document.getElementById('manual-gate').hidden=false;
   document.getElementById('status').textContent='準備中…';
