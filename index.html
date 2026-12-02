@@ -771,7 +771,6 @@
     </main>
     <script>
 var cameraReader = null;
-var cancelCameraFrameScan = null;
 var cameraRunning = false;
 var cameraPaused = false;
 var cameraStarting = false;
@@ -970,47 +969,14 @@ function cameraVideoTracks() {
   return document.getElementById('reader').querySelector('video')?.srcObject?.getTracks() || [];
 }
 
-function useCameraFrameNotifications(reader) {
-  const videoApi = window.HTMLVideoElement?.prototype;
-  // The pinned html5-qrcode 2.3.8 build schedules each scan through these two methods.
-  if (typeof videoApi?.requestVideoFrameCallback !== 'function' || typeof videoApi.cancelVideoFrameCallback !== 'function'
-      || typeof reader.foreverScan !== 'function' || typeof reader.getTimeoutFps !== 'function') return null;
-
-  const scan = reader.foreverScan.bind(reader);
-  const timerDelay = reader.getTimeoutFps.bind(reader);
-  let video;
-  let frameRequest = null;
-  let cancelled = false;
-  reader.getTimeoutFps = fps => video ? 0 : timerDelay(fps);
-  reader.foreverScan = (...args) => {
-    if (cancelled || frameRequest !== null) return;
-    video = document.getElementById('reader').querySelector('video');
-    if (!video) return scan(...args);
-
-    // Let the decoder finish before waiting for the next frame. Never queue old frames.
-    frameRequest = video.requestVideoFrameCallback(() => {
-      frameRequest = null;
-      if (!cancelled) scan(...args);
-    });
-  };
-  return () => {
-    cancelled = true;
-    if (frameRequest !== null) video.cancelVideoFrameCallback(frameRequest);
-    frameRequest = null;
-  };
-}
-
 async function startCameraReader(camera, readGeneration) {
   const reader = new Html5Qrcode('reader', { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] });
   cameraReader = reader;
-  cancelCameraFrameScan = useCameraFrameNotifications(reader);
   try {
     await reader.start(camera, { fps: 30 }, value => {
       if (cameraReader === reader) receiveDecodedTicket(value, readGeneration);
     });
   } catch (error) {
-    cancelCameraFrameScan?.();
-    cancelCameraFrameScan = null;
     cameraReader = null;
     for (const track of cameraVideoTracks()) track.stop();
     throw error;
@@ -1096,8 +1062,6 @@ async function startCamera() {
 async function stopCamera() {
   cameraStopRequested = true;
   cameraPaused = false;
-  cancelCameraFrameScan?.();
-  cancelCameraFrameScan = null;
   if (!cameraCaptured) cameraReadGeneration++;
   if (!cameraRunning || cameraStopping) return;
   cameraStopping = true;
