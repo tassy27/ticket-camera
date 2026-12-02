@@ -861,7 +861,7 @@ function receiveCameraReception(event) {
   if (admitted) {
     lastAdmittedCameraTicketId = ticket.id;
     if (!ticket.warning && cameraPaused && !document.hidden && !cameraStopRequested) {
-      document.getElementById('last-admission').textContent = ticket.name ? '受付完了　' + ticket.name : '受付完了';
+      document.getElementById('last-admission').textContent = ['受付完了', ticket.name || '名前が登録されていません', ticket.id].join('　');
       void resumeCameraRead();
       return;
     }
